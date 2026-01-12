@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block body %}
+
+<div class="d-flex justify-content-center">
+
+  <div class="container-fluid rounded" style="background-color:white; width:75%">
+    <div class = "container mt-3">
+
+      <div id="response">
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+          {% for category,message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                  <span aria-hidden="true">&times;</span>
+              </button>
+              <br>
+          </div>
+          {% endfor %}
+      {% endif %}
+      {% endwith %}
+    </div>
+    <div class="card card-body border-0 mt-3" style="background-color:rgb(248, 248, 248);">
+
+      <!-- <h2 class="card-title">Panells de gens</h2> -->
+      <!-- <hr> -->
+      <div class="row">
+        <div class="col">
+          <a href="{{ url_for('wizard_bp.new_panel') }}" class="btn btn-primary" role="button">
+            Nou panell
+          </a>
+        </div>
+      </div>
+      <div class="collapse show" id="petition_container">
+      <div class="row" id="panel_row">
+        <div class="container-fluid pt-1 rounded mb-3 mt-3" style="width:100%">
+          <table id="panel_table" class="table table-striped" style="background-color:white;width:100;font-size:16px;">
+              <thead>
+                <tr>
+                  <th>Panell</th>
+                  <th>ELID</th>
+                  <th>Versió</th>
+                  <th>Versió genoma</th>
+                  <th>Última modificació</th>
+                  <th>Accions</th>
+                </tr>
+              </thead>
+          </table>
+        </div>
+      </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% block script %}
+ <script>
+
+   function panelAlert() {
+     alert('Segur que vols elminar aquest panell?');
+    }
+
+   $(document).on('submit','.testForm', function(e) {
+        e.preventDefault();
+        let form_data = $(this)[0];
+        let formData = new FormData(form_data);
+        let panel_name = formData.get('panel_name');
+        console.log(panel_name);
+        let url = `/api/gene_panels/${formData.panel_name}/delete_panel`;
+        console.log(url);
+        $.ajax({
+             url: url,
+             data: formData,
+             processData:false,
+             contentType:false,
+             type:'DELETE',
+             dataType: 'json',
+             success: function(resposta) {
+               $('#panel_table').DataTable().ajax.reload();
+               resposta_json = resposta.success;
+               var new_data = '<div class="alert alert-success alert-dismissible fade show" role="alert"><span>' + resposta_json + '</span>' +
+               '<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>';
+               $('#response').html(new_data);
+             }
+        });
+   });
+
+  $(document).ready(function() {
+
+    var table5 = $('#panel_table').DataTable({
+     "retrieve": true,
+     "pageLength":10,
+     "language": {
+       "lengthMenu": "Mostra _MENU_ panells per pàgina",
+       "zeroRecords": "No hi ha panells de gens",
+       "info": "Pàgina _PAGE_ of _PAGES_",
+       "infoEmpty": "No hi ha panells de gens",
+       "infoFiltered": "(filtrats de _MAX_ total records)",
+       "sSearch" : "Cerca:"
+     },
+     "ajax": {
+       "url": "/api/gene_panels/show_all",
+       "dataSrc": "panels",
+       "type": "GET"
+     },
+     "deferRender":true,
+     "paging":true,
+     "columns" : [
+       { "data": "Panel_id",
+        render:function(data) {
+          let url= "/show_panel_configuration?panel_name=" + data;
+          return '<a href=' + url + '><b>' + data + '</b></a>';
+         }
+       },
+       { "data": "Elid"},
+       { "data": "Panel_version"},
+       { "data": "Genome_version"},
+       { "data": "Last_modified"},
+       { "data": "Panel_id",
+         render:function(data) {
+           return '<form class="testForm">'
+             + '<input type="hidden" name="panel_name" id="panel_name" value=' + data + '>'
+             + '<button type="submit" onclick="panelAlert();" class="btn btn-sm btn-outline-secondary">Elimina</button>'
+             + '</form>'
+         },
+         "width" : "15%",
+       },
+     ],
+     }).columns.adjust().responsive.recalc();
+   });
+
+ </script>
+{% endblock %}
+
+{% endblock body %}

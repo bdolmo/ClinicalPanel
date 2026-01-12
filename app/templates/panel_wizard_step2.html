@@ -1,0 +1,687 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .wizard-layout {
+    min-height: calc(100vh - 72px);
+  }
+  .wizard-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+  .wizard-card {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 1rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.06);
+    padding: 1.5rem;
+  }
+  .wizard-section {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 0.75rem;
+    padding: 1rem;
+  }
+  .wizard-sidebar .list-group-item {
+    border: none;
+    border-radius: 0.65rem;
+    margin-bottom: 0.35rem;
+    background-color: #f8f9fc;
+  }
+  .wizard-sidebar .list-group-item:last-child {
+    margin-bottom: 0;
+  }
+  .wizard-sidebar .list-group-item.active {
+    box-shadow: 0 0.1rem 0.2rem rgba(0, 0, 0, 0.05);
+  }
+  .icon-btn {
+    border: none;
+    background: transparent;
+    color: #6c757d;
+    padding: 0.25rem;
+    border-radius: 50%;
+  }
+  .icon-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: #212529;
+  }
+  .chevron-toggle {
+    width: 1.6rem;
+    height: 1.6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #6c757d;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+  }
+  .chevron-toggle:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+  }
+  .chevron-toggle .chevron-up {
+    display: none;
+  }
+  .chevron-toggle[aria-expanded="true"] .chevron-down {
+    display: none;
+  }
+  .chevron-toggle[aria-expanded="true"] .chevron-up {
+    display: inline;
+  }
+  .isoform-table {
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+  .isoform-table thead th {
+    background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    border-bottom: 1px solid #dee2e6;
+  }
+  .isoform-table tbody tr:nth-child(even) td {
+    background: #ffffff;
+  }
+  .isoform-table tbody tr:hover td {
+    background: #eef2ff;
+  }
+  .gene-cell {
+    font-weight: 600;
+    color: #1e293b;
+    letter-spacing: 0.02em;
+  }
+  .subtable {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .subtable thead th {
+    background: #f8fafc;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+  }
+  .isoform-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .isoform-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #f8fafc;
+    min-width: 180px;
+    max-width: 260px;
+    flex: 0 1 220px;
+  }
+  .isoform-card .title {
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .isoform-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+  }
+  .isoform-extra {
+    min-width: 260px;
+  }
+  .isoform-content {
+    position: relative;
+    min-height: 260px;
+  }
+  .isoform-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.7);
+    z-index: 2;
+  }
+</style>
+
+{% set sidebar = sidebar_panels or [] %}
+{% set steps = wizard_steps or [] %}
+{% if not steps %}
+  {% set steps = [
+    {"label": "Capture annotation", "url": "#", "complete": false},
+    {"label": "Isoform selection", "url": "#", "complete": false},
+    {"label": "Analysis regions", "url": "#", "complete": false},
+    {"label": "Finalize", "url": "#", "complete": false},
+  ] %}
+{% endif %}
+{% set active = active_step or 2 %}
+
+<div class="row g-3 wizard-layout">
+  <div class="col-lg-3 col-xl-2">
+    <div class="wizard-sidebar">
+      <div class="card shadow-sm">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <div>
+            <div class="fw-semibold">Gene panels</div>
+          </div>
+          <a class="btn btn-primary btn-sm" href="/ui/panels?new=1">New</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% if not sidebar %}
+            <div class="list-group-item text-muted small">No panels yet.</div>
+          {% else %}
+            {% for entry in sidebar %}
+              {% set p = entry.panel %}
+              {% set v = entry.latest_version %}
+              {% set collapse_id = "panel-" ~ loop.index %}
+              <div class="list-group-item {% if entry.is_current %}border-primary{% endif %}">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div class="me-2 flex-grow-1">
+                    {% if v %}
+                      <a class="fw-semibold text-decoration-none {% if entry.is_current %}text-primary{% endif %}"
+                        href="/ui/panels/{{ p.id }}/wizard/step1?panel_version={{ v.version }}">{{ p.id }}</a>
+                    {% else %}
+                      <div class="fw-semibold">{{ p.id }}</div>
+                      <div class="text-muted small">No version yet</div>
+                    {% endif %}
+                  </div>
+                  <div class="d-flex align-items-start gap-1">
+                    <div class="dropdown">
+                      <button class="icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Panel actions">
+                        <i class="fa-solid fa-ellipsis"></i>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button class="dropdown-item panel-action" data-action="rename" data-panel="{{ p.id }}">Rename panel</button></li>
+                        <li><button class="dropdown-item panel-action" data-action="version" data-panel="{{ p.id }}" data-version="{{ v.version if v else '' }}">Change version</button></li>
+                        <li><button class="dropdown-item text-danger panel-action" data-action="remove" data-panel="{{ p.id }}">Remove panel</button></li>
+                      </ul>
+                    </div>
+                    <span class="chevron-toggle"
+                      data-bs-toggle="collapse" data-bs-target="#{{ collapse_id }}"
+                      aria-expanded="{{ 'true' if entry.is_current else 'false' }}" aria-controls="{{ collapse_id }}"
+                      aria-label="Toggle wizard steps" role="button" tabindex="0">
+                      <i class="fa-solid fa-chevron-down chevron-down"></i>
+                      <i class="fa-solid fa-chevron-up chevron-up"></i>
+                    </span>
+                  </div>
+                </div>
+                <div class="collapse {% if entry.is_current %}show{% endif %} mt-2" id="{{ collapse_id }}">
+                  {% if entry.wizard_steps %}
+                    <div class="list-group list-group-flush">
+                      {% for step in entry.wizard_steps %}
+                        {% set is_disabled = not step.url %}
+                        {% set is_active = entry.is_current and loop.index == active %}
+                        {% set number_badge = "text-bg-primary" if is_active else "bg-light text-primary border" %}
+                        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if step.complete %}border-success-subtle{% endif %} {% if is_disabled and not is_active %}disabled text-muted{% endif %} {% if is_active %}border-primary bg-primary-subtle fw-semibold{% endif %}"
+                          href="{{ step.url or '#' }}" {% if is_disabled and not is_active %}tabindex="-1" aria-disabled="true"{% endif %}>
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="badge rounded-pill {{ number_badge }}">{{ loop.index }}</span>
+                            <span>{{ step.label }}</span>
+                          </div>
+                          <span class="d-flex align-items-center gap-2">
+                            {% if step.complete %}<i class="fa-solid fa-check text-success"></i>{% endif %}
+                          </span>
+                        </a>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <div class="text-muted small fst-italic">Wizard not available.</div>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-9 col-xl-10" id="isoform-root" data-panel-id="{{ panel.id }}" data-panel-version="{{ version.version }}" data-page="{{ page }}" data-search="{{ search }}">
+    <div class="wizard-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <h1 class="h4 mb-0">Transcript Selection</h1>
+          </div>
+      </div>
+
+      {% if saved %}
+        <div class="alert alert-success small mb-3">Step 2 selections saved.</div>
+      {% endif %}
+      <form method="get" class="row g-2 align-items-center mb-3" id="isoform-search-form" action="/ui/panels/{{ panel.id }}/wizard/step2">
+        <input type="hidden" name="panel_version" value="{{ version.version }}">
+        <div class="col-sm-8 col-md-6 col-lg-4">
+          <input class="form-control" type="text" name="q" id="isoform-search" value="{{ search }}" placeholder="Search gene symbol">
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-outline-primary btn-sm" type="submit">Search</button>
+        </div>
+        {% if search %}
+          <div class="col-auto">
+            <a class="btn btn-outline-secondary btn-sm" href="/ui/panels/{{ panel.id }}/wizard/step2?panel_version={{ version.version }}">Clear</a>
+          </div>
+        {% endif %}
+      </form>
+
+      <form method="post">
+        <input type="hidden" name="panel_version" value="{{ version.version }}">
+        <input type="hidden" name="page" id="isoform-page" value="{{ page }}">
+        <input type="hidden" name="search" id="isoform-search-hidden" value="{{ search }}">
+        <div id="page-genes-container"></div>
+
+        <div class="isoform-content">
+          <div class="isoform-overlay d-none" id="isoform-table-loader">
+            <div class="alert alert-secondary mb-0 py-2 px-3 shadow-sm d-flex align-items-center gap-2">
+              <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+              <span>Loading transcripts...</span>
+            </div>
+          </div>
+
+          <div class="alert alert-secondary mb-2 d-none" id="isoform-empty">No genes to display.</div>
+          <div class="alert alert-danger mb-2 d-none" id="isoform-error"></div>
+
+          <div class="table-responsive d-none" id="isoform-table-wrapper">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 16%">Gene</th>
+                  <th>Isoform</th>
+                  <th>RefSeq</th>
+                  <th style="width: 14%">Covered exons</th>
+                  <th>Flags</th>
+                </tr>
+              </thead>
+              <tbody id="isoform-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mt-3" id="isoform-pagination">
+            <div class="text-muted small" id="isoform-summary"></div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="isoform-prev">Previous</button>
+              <span class="text-muted small align-self-center" id="isoform-page-label"></span>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="isoform-next">Next</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-outline-secondary" href="/ui/panels/{{ panel.id }}/wizard/step1?panel_version={{ version.version }}">Back to step 1</a>
+          <button class="btn btn-primary" type="submit">Save step 2</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const root = document.getElementById("isoform-root");
+    if (!root) return;
+    const panelId = root.dataset.panelId;
+    const panelVersion = root.dataset.panelVersion;
+    const perPage = 5;
+    let page = parseInt(root.dataset.page || "1", 10) || 1;
+    let search = root.dataset.search || "";
+
+    const loader = document.getElementById("isoform-table-loader");
+    const wrapper = document.getElementById("isoform-table-wrapper");
+    const tbody = document.getElementById("isoform-tbody");
+    const empty = document.getElementById("isoform-empty");
+    const errorBox = document.getElementById("isoform-error");
+    const summary = document.getElementById("isoform-summary");
+    const pageLabel = document.getElementById("isoform-page-label");
+    const prevBtn = document.getElementById("isoform-prev");
+    const nextBtn = document.getElementById("isoform-next");
+    const searchForm = document.getElementById("isoform-search-form");
+    const searchInput = document.getElementById("isoform-search");
+    const pageInput = document.getElementById("isoform-page");
+    const searchHidden = document.getElementById("isoform-search-hidden");
+    const pageGenesContainer = document.getElementById("page-genes-container");
+
+    function setVisible(el, show) {
+      if (!el) return;
+      el.classList.toggle("d-none", !show);
+    }
+
+    function escapeHtml(str) {
+      return (str || "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;",
+      }[ch] || ch));
+    }
+
+    function renderTable(data) {
+      if (pageInput) pageInput.value = data.page || 1;
+      if (searchHidden) searchHidden.value = search;
+      if (searchInput && searchInput.value !== search) searchInput.value = search;
+
+      const genes = data.genes || [];
+      setVisible(loader, false);
+      setVisible(errorBox, false);
+      setVisible(empty, genes.length === 0);
+      setVisible(wrapper, genes.length > 0);
+
+      const selected = data.selected_transcripts || {};
+      let rowsHtml = "";
+      genes.forEach((row) => {
+        const selectedIds = selected[row.gene] || [];
+        const visibles = row.visible || [];
+        const others = row.other || [];
+
+        if (!row.has_any) {
+          rowsHtml += `
+            <tr>
+              <td class="gene-cell align-top"><span>${escapeHtml(row.gene || "")}</span></td>
+              <td><span class="text-muted small">No transcripts found in the local gene DB for this build.</span></td>
+            </tr>`;
+          return;
+        }
+
+        const renderCard = (t) => {
+          const isSelected = selectedIds.includes(t.id);
+          const ensemblLink = t.id && t.id.startsWith("ENST")
+            ? `<a href="https://www.ensembl.org/id/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" class="text-decoration-none">${escapeHtml(t.id)}</a>`
+            : escapeHtml(t.id || "-");
+          const refseqLink = t.refseq
+            ? `<a href="https://www.ncbi.nlm.nih.gov/nuccore/${encodeURIComponent(t.refseq)}" target="_blank" rel="noopener" class="text-decoration-none">${escapeHtml(t.refseq)}</a>`
+            : null;
+          const badges = [
+            t.mane_select ? '<span class="badge bg-warning text-dark">MANE Select</span>' : "",
+            t.mane_plus ? '<span class="badge bg-info text-dark">MANE Plus</span>' : "",
+            t.covered_exons ? `<span class="badge bg-light text-dark border">${escapeHtml(t.covered_exons)}</span>` : "",
+            refseqLink ? `<span class="badge bg-secondary-subtle text-dark">${refseqLink}</span>` : "",
+          ].filter(Boolean).join(" ");
+          return `
+            <div class="isoform-card">
+              <div class="d-flex align-items-start gap-2">
+                <input class="form-check-input mt-1" type="checkbox" name="selected_transcripts" value="${escapeHtml(row.gene)}|${escapeHtml(t.id)}" ${isSelected ? "checked" : ""}>
+                <div>
+                  <div class="title">${ensemblLink}</div>
+                  <div class="isoform-meta">${badges || '<span class="text-muted small">No flags</span>'}</div>
+                </div>
+              </div>
+            </div>`;
+        };
+
+        const visibleCards = visibles.map(renderCard).join("");
+        const otherCards = others.map(renderCard).join("");
+        const collapseId = `iso-grid-${row.gene.replace(/[^a-zA-Z0-9]/g, "")}`;
+        const toggleId = `toggle-${collapseId}`;
+        const toggleBtn = others.length
+          ? `<button class="btn btn-link btn-sm p-0 text-decoration-none d-inline-flex align-items-center gap-1 isoform-toggle"
+                id="${toggleId}"
+                type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}"
+                aria-expanded="false" aria-controls="${collapseId}">
+                <i class="fa-solid fa-circle-plus text-primary me-1 toggle-icon"></i>
+                <span class="text-muted small toggle-label" data-more-label="More isoforms (${others.length})">More isoforms (${others.length})</span>
+              </button>`
+          : "";
+
+        rowsHtml += `
+          <tr>
+            <td class="gene-cell align-top"><span class="fw-semibold"><a href="">${escapeHtml(row.gene)}</a></span></td>
+            <td>
+              <div class="d-flex align-items-start flex-wrap gap-2 mb-2">
+                ${visibleCards}
+                ${others.length ? `<div class="align-self-start">${toggleBtn}</div>` : ""}
+              </div>
+              ${others.length ? `
+                <div class="collapse" id="${collapseId}">
+                  <div class="isoform-grid align-items-start mt-2">
+                    ${otherCards}
+                  </div>
+                </div>` : ""}
+            </td>
+          </tr>`;
+      });
+      if (tbody) tbody.innerHTML = rowsHtml;
+      if (pageGenesContainer) {
+        pageGenesContainer.innerHTML = genes.map(g => `<input type="hidden" name="page_genes" value="${escapeHtml(g.gene)}">`).join("");
+      }
+      if (summary) summary.textContent = `Showing ${genes.length} of ${data.total_genes} genes`;
+      if (pageLabel) pageLabel.textContent = `Page ${data.page} of ${data.total_pages}`;
+      if (prevBtn) {
+        prevBtn.disabled = data.page <= 1;
+        prevBtn.classList.toggle("disabled", prevBtn.disabled);
+      }
+      if (nextBtn) {
+        nextBtn.disabled = data.page >= data.total_pages;
+        nextBtn.classList.toggle("disabled", nextBtn.disabled);
+      }
+      wireIsoformToggles();
+    }
+
+    async function loadIsoforms(targetPage = page) {
+      setVisible(loader, true);
+      setVisible(empty, false);
+      setVisible(wrapper, false);
+      if (errorBox) {
+        errorBox.textContent = "";
+        setVisible(errorBox, false);
+      }
+      const params = new URLSearchParams({
+        panel_version: panelVersion,
+        page: String(targetPage || 1),
+        per_page: String(perPage),
+      });
+      if (search) params.append("q", search);
+      try {
+        const res = await fetch(`/api/panels/${encodeURIComponent(panelId)}/isoforms?${params.toString()}`);
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(text || "Failed to load isoforms.");
+        }
+        const data = await res.json();
+        page = data.page || targetPage || 1;
+        renderTable(data);
+      } catch (err) {
+        if (errorBox) {
+          errorBox.textContent = err?.message || "Failed to load isoforms.";
+          setVisible(errorBox, true);
+        }
+      } finally {
+        setVisible(loader, false);
+      }
+    }
+
+    if (searchForm) {
+      searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        search = (searchInput?.value || "").trim();
+        loadIsoforms(1);
+      });
+    }
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        if (page > 1) loadIsoforms(page - 1);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        loadIsoforms(page + 1);
+      });
+    }
+
+    function wireIsoformToggles() {
+      document.querySelectorAll("#isoform-root .isoform-toggle").forEach(btn => {
+        const icon = btn.querySelector(".toggle-icon");
+        const label = btn.querySelector(".toggle-label");
+        const moreLabel = label?.dataset.moreLabel || label?.textContent || "More isoforms";
+        const targetSelector = btn.getAttribute("data-bs-target");
+        const target = targetSelector ? document.querySelector(targetSelector) : null;
+        const setExpanded = (expanded) => {
+          if (icon) icon.className = expanded ? "fa-solid fa-circle-minus text-primary me-1 toggle-icon" : "fa-solid fa-circle-plus text-primary me-1 toggle-icon";
+          if (label) label.textContent = expanded ? "Less isoforms" : moreLabel;
+          btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+        };
+        if (target) {
+          target.addEventListener("shown.bs.collapse", () => setExpanded(true));
+          target.addEventListener("hidden.bs.collapse", () => setExpanded(false));
+          // Initialize based on current state
+          setExpanded(target.classList.contains("show"));
+        } else {
+          setExpanded(false);
+        }
+      });
+    }
+
+    loadIsoforms(page);
+  })();
+
+  (function () {
+    const modalEl = document.getElementById("panelActionsModal");
+    if (!modalEl) return;
+    const modal = new bootstrap.Modal(modalEl);
+    const form = document.getElementById("panel-actions-form");
+    const title = document.getElementById("panel-actions-title");
+    const inputName = document.getElementById("panel-new-name");
+    const inputVersion = document.getElementById("panel-new-version");
+    const panelIdField = document.getElementById("panel-id-field");
+    const actionField = document.getElementById("panel-action-field");
+    const helpText = document.getElementById("panel-actions-help");
+    const errorBox = document.getElementById("panel-actions-error");
+    const submitButton = document.getElementById("panel-actions-submit");
+
+    function openModal(action, panelId, currentVersion) {
+      panelIdField.value = panelId || "";
+      actionField.value = action;
+      inputName.closest(".mb-3").classList.add("d-none");
+      inputVersion.closest(".mb-3").classList.add("d-none");
+      if (errorBox) {
+        errorBox.classList.add("d-none");
+        errorBox.textContent = "";
+      }
+      if (action === "rename") {
+        title.textContent = "Rename panel";
+        inputName.closest(".mb-3").classList.remove("d-none");
+        if (helpText) helpText.textContent = "Renaming is not implemented yet.";
+      } else if (action === "version") {
+        title.textContent = "Change panel version";
+        inputVersion.value = currentVersion || "";
+        inputVersion.closest(".mb-3").classList.remove("d-none");
+        if (helpText) helpText.textContent = "Version changes are not implemented yet.";
+      } else if (action === "remove") {
+        title.textContent = "Remove panel";
+        if (helpText) helpText.textContent = "This permanently deletes the panel, its versions, and stored files.";
+      }
+      modal.show();
+    }
+
+    document.querySelectorAll(".panel-action").forEach(btn => {
+      btn.addEventListener("click", () => {
+        openModal(btn.dataset.action, btn.dataset.panel, btn.dataset.version);
+      });
+    });
+
+    async function performRemove(panelId) {
+      if (!panelId) {
+        if (errorBox) {
+          errorBox.textContent = "Missing panel identifier.";
+          errorBox.classList.remove("d-none");
+        }
+        return;
+      }
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = "Removing...";
+      }
+      try {
+        const response = await fetch(`/api/panels/${encodeURIComponent(panelId)}`, { method: "DELETE" });
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(text || "Failed to delete panel.");
+        }
+        modal.hide();
+        window.location.href = "/ui/panels";
+      } catch (err) {
+        if (errorBox) {
+          errorBox.textContent = err?.message || "Failed to delete panel.";
+          errorBox.classList.remove("d-none");
+        }
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = "Confirm";
+        }
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const action = actionField.value;
+      if (action === "remove") {
+        performRemove(panelIdField.value);
+        return;
+      }
+      modal.hide();
+      alert("This action is not implemented yet.");
+    });
+  })();
+
+  (function () {
+    // Update toggle labels/icons for isoform collapses based on show/hide events
+    document.querySelectorAll(".isoform-toggle").forEach(btn => {
+      const icon = btn.querySelector(".toggle-icon");
+      const label = btn.querySelector(".toggle-label");
+      const moreLabel = label?.dataset.moreLabel || label?.textContent || "More isoforms";
+      const targetSelector = btn.getAttribute("data-bs-target");
+      const target = targetSelector ? document.querySelector(targetSelector) : null;
+      if (!target) return;
+
+      function setExpanded(isExpanded) {
+        if (icon) {
+          icon.className = isExpanded ? "fa-solid fa-circle-minus text-primary me-1 toggle-icon" : "fa-solid fa-circle-plus text-primary me-1 toggle-icon";
+        }
+        if (label) {
+          label.textContent = isExpanded ? "Less isoforms" : moreLabel;
+        }
+        btn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      }
+
+      target.addEventListener("shown.bs.collapse", () => setExpanded(true));
+      target.addEventListener("hidden.bs.collapse", () => setExpanded(false));
+
+      // initialize correct state
+      setExpanded(target.classList.contains("show"));
+    });
+  })();
+</script>
+<div class="modal fade" id="panelActionsModal" tabindex="-1" aria-labelledby="panelActionsModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="panel-actions-form">
+      <div class="modal-header">
+        <h5 class="modal-title" id="panel-actions-title">Panel action</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="panel-id-field" name="panel_id">
+        <input type="hidden" id="panel-action-field" name="action">
+        <div class="mb-3 d-none">
+          <label class="form-label" for="panel-new-name">New panel name</label>
+          <input class="form-control" id="panel-new-name" name="new_name" placeholder="Enter new panel name">
+        </div>
+        <div class="mb-3 d-none">
+          <label class="form-label" for="panel-new-version">New version</label>
+          <input class="form-control" id="panel-new-version" name="new_version" placeholder="e.g., v2">
+        </div>
+        <div class="text-muted small" id="panel-actions-help">
+          Select an action to continue.
+        </div>
+        <div class="alert alert-danger small d-none mt-2" id="panel-actions-error"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="panel-actions-submit">Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

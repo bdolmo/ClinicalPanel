@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h4 mb-1">Capture region classes</h1>
+      <div class="text-muted small">Configure names and regexes used to detect 4th-column BED labels.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newCaptureClassModal">New class</button>
+      <a class="btn btn-outline-secondary btn-sm" href="/ui/panels">Back to panels</a>
+    </div>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-warning small">{{ error }}</div>
+  {% endif %}
+
+  <div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <div class="fw-semibold mb-0">Classes</div>
+      <span class="text-muted small">Active items show up in the wizard.</span>
+    </div>
+    <form method="post" action="/ui/panels/capture-types/bulk-update">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 20%">Name</th>
+              <th style="width: 18%">Code</th>
+              <th>Regex</th>
+              <th style="width: 24%">Description</th>
+              <th style="width: 10%" class="text-center">Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if not capture_types %}
+              <tr>
+                <td colspan="5" class="text-muted small text-center py-4">No classes configured yet.</td>
+              </tr>
+            {% endif %}
+            {% for ctype in capture_types %}
+              <tr>
+                <td>
+                  <input class="form-control form-control-sm" name="display_name[{{ ctype.id }}]" value="{{ ctype.display_name }}" required>
+                </td>
+                <td>
+                  <input class="form-control form-control-sm" value="{{ ctype.code }}" readonly>
+                </td>
+                <td>
+                  <input class="form-control form-control-sm" name="pattern[{{ ctype.id }}]" value="{{ ctype.pattern }}" required>
+                </td>
+                <td>
+                  <input class="form-control form-control-sm" name="description[{{ ctype.id }}]" value="{{ ctype.description or '' }}">
+                </td>
+                <td class="text-center">
+                  <input class="form-check-input" type="checkbox" name="is_active[{{ ctype.id }}]" value="1" {% if ctype.is_active %}checked{% endif %}>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer d-flex justify-content-end">
+        <button class="btn btn-primary btn-sm" type="submit">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="newCaptureClassModal" tabindex="-1" aria-labelledby="newCaptureClassModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="newCaptureClassModalLabel">New capture region class</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="/ui/panels/capture-types">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Display name</label>
+              <input class="form-control" name="display_name" placeholder="e.g., Fusion probes" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Code (slug)</label>
+              <input class="form-control" name="code" placeholder="e.g., fusion_probes">
+              <div class="form-text">Lowercase, underscores only. Leave blank to auto-generate from the name.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Regex pattern</label>
+              <input class="form-control" name="pattern" placeholder="e.g., (?i)FUSION" required>
+              <div class="form-text">Used to match the 4th column of the capture BED.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea class="form-control" name="description" rows="2" placeholder="Optional note about how to use this class"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="new-active" checked>
+                <label class="form-check-label" for="new-active">Active</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" type="submit">Create class</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

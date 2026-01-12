@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .wizard-layout {
+    min-height: calc(100vh - 72px);
+  }
+  .wizard-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+  .wizard-card {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 1rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.06);
+    padding: 1.5rem;
+  }
+  .wizard-sidebar .list-group-item {
+    border: none;
+    border-radius: 0.65rem;
+    margin-bottom: 0.35rem;
+    background-color: #f8f9fc;
+  }
+  .wizard-sidebar .list-group-item:last-child {
+    margin-bottom: 0;
+  }
+  .wizard-sidebar .list-group-item.active {
+    box-shadow: 0 0.1rem 0.2rem rgba(0, 0, 0, 0.05);
+  }
+</style>
+
+{% set steps = wizard_steps or [
+  {"label": "Capture annotation", "url": "#", "complete": false},
+  {"label": "Isoform selection", "url": "#", "complete": false},
+  {"label": "Analysis regions", "url": "#", "complete": false},
+  {"label": "Finalize", "url": "#", "complete": false},
+] %}
+{% set active = active_step or 4 %}
+
+<div class="row g-3 wizard-layout">
+  <div class="col-lg-3 col-xl-2">
+    <div class="wizard-sidebar">
+      <div class="card shadow-sm">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <div>
+            <div class="fw-semibold">Gene panels</div>
+            <div class="text-muted small">Open a panel wizard</div>
+          </div>
+          <a class="btn btn-primary btn-sm" href="/ui/panels?new=1">New</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for step in steps %}
+            {% set is_active = loop.index == active %}
+            {% set badge_class = "bg-success" if step.complete else ("bg-primary" if is_active else "bg-secondary") %}
+            {% set is_disabled = not step.url %}
+            {% set number_badge = "text-bg-primary" if is_active else "bg-light text-primary border" %}
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if is_active %}active bg-primary-subtle border-primary fw-semibold text-dark{% endif %} {% if is_disabled and not is_active %}disabled{% endif %}"
+              href="{{ step.url if step.url else '#' }}" {% if is_disabled and not is_active %}tabindex="-1" aria-disabled="true"{% endif %}>
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill {{ number_badge }}">{{ loop.index }}</span>
+                <span>{{ step.label }}</span>
+              </div>
+              <span class="d-flex align-items-center">
+                {% if step.complete %}
+                  <i class="fa-solid fa-check text-success"></i>
+                {% else %}
+                  <span class="badge rounded-pill bg-secondary">Pending</span>
+                {% endif %}
+              </span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-9 col-xl-10">
+    <div class="wizard-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h1 class="h4 mb-1">Panel wizard: step 4</h1>
+          <div class="text-muted small">
+            Finalize{% if panel and panel.Panel_id %} · Panel {{ panel.Panel_id }}{% endif %}
+          </div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/ui/panels?new=1">New</a>
+      </div>
+
+      <div class="container mt-1 px-0">
+        {% with messages = get_flashed_messages(with_categories=true) if false else [] %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+              </button>
+              <br>
+            </div>
+          {% endfor %}
+        {% endif %}
+        {% endwith %}
+      </div>
+
+      <div class="wizard-card border-0 shadow-none p-0">
+        <form action="resume_and_move_to_main" method="POST" enctype="multipart/form-data" id="constitute_roi">
+          <div class="card card-body border-0 mt-0">
+            <form action="" method="POST" enctype="multipart/form-data" id="update_panel">
+              <h2 class="card-title">{{ panel.Panel_id }}</h2>
+              <div class=""><small><i>Última modificació: {{ panel.Last_modified }}</i></small></div>
+              <hr>
+
+              <div class="row">
+                <div class="col-3">
+                  <div style="width:100%;">
+                    <label for="panel_name"><b>Nom:</b></label>
+                    <div class="input-group mb-3">
+                      <input type="text" value="{{ panel.Panel_id }}" name="panel_name" class="form-control">
+                    </div>
+                  </div>
+                </div>
+                <div class="col-2">
+                  <div style="width:100%;">
+                    <label for="panel_version"><b>Versió:</b></label>
+                    <div class="input-group mb-3">
+                      <input type="text" value="{{ panel.Panel_version }}" name="panel_version" class="form-control">
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <hr>
+
+              <div class="row">
+                <div class="col-7">
+                  <label for="panel_name"><b>BED de captura</b></label>
+                  <div class="input-group mb-3">
+                    <input type="text" value="{{ display_dict['capture_bed'] }}" name="panel_bed" class="form-control" id="panel_bed" lang="ca">
+                    <button class="btn btn-outline-secondary ml-2"><i class="fas fa-download"></i></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-7">
+                  <label for="panel_name"><b>BED d'anàlisi</b></label>
+                  <div class="input-group mb-3">
+                    <input type="text" value="{{ display_dict['analysis_bed'] }}" name="panel_bed" class="form-control" id="panel_bed" lang="ca">
+                    <button class="btn btn-outline-secondary ml-2"><i class="fas fa-download"></i></button>
+                  </div>
+                </div>
+              </div>
+              <hr>
+
+              <div class="row">
+                <div class="col">
+                  <h6><b>Versió del genoma</b></h6>
+                  <div class="custom-control custom-radio custom-control-inline">
+                    {% if panel.Genome_version == "GRCh37/hg19" %}
+                      <div class="custom-control custom-radio custom-control-inline">
+                        <input type="radio" class="custom-control-input" name="genome_version" value="GRCh37/hg19" id="hg19" checked>
+                        <label class="custom-control-label" for="hg19">GRCh37/hg19</label>
+                      </div>
+                    {% else %}
+                      <div class="custom-control custom-radio custom-control-inline">
+                        <input type="radio" class="custom-control-input" name="genome_version" value="GRCh37/hg19" id="hg19">
+                        <label class="custom-control-label" for="hg19">GRCh37/hg19</label>
+                      </div>
+                    {% endif %}
+                    {% if panel.Genome_version == "GRCh38/hg38" %}
+                      <div class="custom-control custom-radio custom-control-inline">
+                        <input type="radio" class="custom-control-input" name="genome_version" value="GRCh38/hg38" id="hg38" checked>
+                        <label class="custom-control-label" for="hg38">GRCh38/hg38</label>
+                      </div>
+                    {% else %}
+                      <div class="custom-control custom-radio custom-control-inline">
+                        <input type="radio" class="custom-control-input" name="genome_version" value="GRCh38/hg38" id="hg38">
+                        <label class="custom-control-label" for="hg38">GRCh38/hg38</label>
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="col">
+                  <h6><b>Anàlisi de variants</b></h6>
+                  {% if panel.Variant_analysis == "Germline" %}
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="germline" id="germline" checked>
+                      <label class="custom-control-label" for="germline">Germinal</label>
+                    </div>
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="somatic" id="somatic">
+                      <label class="custom-control-label" for="somatic">Somàtic</label>
+                    </div>
+                  {% elif panel.Variant_analysis == "Somatic" %}
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="germline" id="germline">
+                      <label class="custom-control-label" for="germline">Germinal</label>
+                    </div>
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="somatic" id="somatic" checked>
+                      <label class="custom-control-label" for="somatic">Somàtic</label>
+                    </div>
+                  {% else %}
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="germline" id="germline" checked>
+                      <label class="custom-control-label" for="germline">Germinal</label>
+                    </div>
+                    <div class="custom-control custom-radio custom-control-inline">
+                      <input type="radio" class="custom-control-input" name="variant_analysis" value="somatic" id="somatic">
+                      <label class="custom-control-label" for="somatic">Somàtic</label>
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="row mt-2">
+                <div class="col">
+                  <label for="panel_name"><b>SUBPANELLS2</b></label>
+                  <button class="btn btn-primary btn-sm float-right"><i class="fas fa-plus"></i> subpanell</button>
+                  <table id="subpanels_table" class="table table-striped table-bordered display">
+                    <thead>
+                      <tr>
+                        <th scope="col-2" style="width:150px; max-width: 150px;">Subpanell</th>
+                        <th scope="col-6">Gens</th>
+                        <th scope="col-2" style="width:110px; max-width: 110px;">Client/Projecte</th>
+                        <th scope="col-2" style="width:100px; max-width: 100px;">Acció</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for subpanel in subpanels %}
+                        {% set n_genes = subpanel.Genes.split(',') | length %}
+                        <tr>
+                          <td style="width:150px; max-width: 150px;">{{ subpanel.Subpanel_id }}</td>
+                          <td><details><summary>Veure ({{ n_genes }})</summary>{{ subpanel.Genes }}</details></td>
+                          <td style="width:110px; max-width: 110px;">{{ subpanel.Project }}</td>
+                          <td style="width:100px; max-width: 100px;"><i class="fas fa-edit"></i></td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <hr>
+
+              <div class="row mt-2">
+                <div class="col mb-3">
+                  <h6><b>MÈTRIQUES QC:</b> estableix els paràmetres mínims de qualitat</h6>
+                </div>
+              </div>
+
+              <div class="row mt-2">
+                <div class="col-3 qc-card qc-card-left" style="width:70%;">
+                  <label for="">Call rate (%):</label>
+                  <div style="width:100%;">
+                    <select class="custom-select" name="call_rate_filter">
+                      <option selected>30X</option>
+                      <option value="1">1X</option>
+                      <option value="2">10X</option>
+                      <option value="3">20X</option>
+                      <option value="4">30X</option>
+                      <option value="5">100X</option>
+                      <option value="6">200X</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-2 qc-card qc-card-right" style="width:70%;">
+                  <label for=""><b><i>% de bases:</i></b></label>
+                  <div class="input-group mb-3">
+                    <input type="range" style="margin-left:10px;width:65%;" value="99" class="custom-range" name="call_rate_perc" min="0" max="100" oninput="this.nextElementSibling.value = this.value">
+                    <input type="text" id="call_rate_perc" min="0" max="100" value="{{ qc_dict['PCT_CALL_RATE'] }}" class="form-control" style="margin-left:10px;width:30%;">
+                  </div>
+                </div>
+                <div class="col-3 ml-1 qc-card qc-card-left" style="width:70%;">
+                  <label for="">Exons no coberts a:</label>
+                  <select class="custom-select" name="lost_exons_filter">
+                    <option selected>30X</option>
+                    <option value="1">1X</option>
+                    <option value="2">10X</option>
+                    <option value="3">20X</option>
+                    <option value="4">30X</option>
+                    <option value="5">100X</option>
+                    <option value="6">200X</option>
+                  </select>
+                </div>
+                <div class="col-3 qc-card qc-card-right">
+                  <label for=""><b><i>%Mínim del ROI:</i></b></label>
+                  <div class="input-group mb-3">
+                    <input type="range" style="margin-left:10px;width:65%;" value="99" class="custom-range" name="" min="0" max="100" oninput="this.nextElementSibling.value = this.value">
+                    <input type="text" id="" min="0" max="100" value="{{ qc_dict['PCT_LOST_EXONS'] }}" class="form-control" style="margin-left:10px;width:30%;">
+                  </div>
+                </div>
+              </div>
+
+              <div class="row mt-2">
+                <div class="col-3 qc-card">
+                  <div style="width:100%;">
+                    <label for="panel_name">Mínim Nº de reads (Millions):</label>
+                    <div class="input-group mb-3">
+                      <input type="text" value="{{ qc_dict['N_MILLION_READS'] }}" name="number_reads" class="form-control">
+                    </div>
+                  </div>
+                </div>
+                <div class="col-3 ml-1 qc-card">
+                  <div style="width:100%;">
+                    <label for="min_coverage">Mínima cobertura mitja</label>
+                    <div class="input-group mb-3">
+                      <input type="text" value="{{ qc_dict['MIN_COVERAGE'] }}" name="min_coverage" class="form-control">
+                    </div>
+                  </div>
+                </div>
+                <div class="col-3 ml-1 qc-card">
+                  <label for="">Mínim % Enrichment</label>
+                  <div class="input-group mb-3">
+                    <input type="text" id="enrichment_perc" name="enrichment_perc" value="{{ qc_dict['ENRICHMENT'] }}" class="form-control" style="margin-left:10px;width:15%;">
+                  </div>
+                </div>
+                <div class="col-3 mt-1 qc-card">
+                  <label for="">Mínim q30</label>
+                  <div class="input-group mb-3">
+                    <input type="text" id="q30" name="q30" value="{{ qc_dict['Q30'] }}" style="margin-left:10px;width:15%;" class="form-control">
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+          <hr>
+          <div class="row mt-2 mb-2">
+            <div class="col wizard-footer">
+              <button class="btn btn-success" type="submit">Confirma</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  $(document).ready(function() {
+    $('#do_disclaimers').click(function(e) {
+      e.preventDefault();
+      var form_data = $('#form_disclaimers')[0];
+      var formData = new FormData(form_data);
+      $('#message_report').hide();
+      $.ajax({
+        url: '/edit_analitical_report',
+        data: formData,
+        processData: false,
+        contentType: false,
+        type: 'POST',
+        dataType: 'json',
+        success: function(resposta) {
+          $('#modal_analitic_report').modal("hide");
+          $('#message_report').show();
+        },
+        error: function() {
+        },
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1 class="h4 mb-3">Register a new panel</h1>
+
+  <form class="card p-3" action="/api/panels/" method="post" enctype="multipart/form-data">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">Panel ID (unique)</label>
+        <input class="form-control" name="panel_id" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Version</label>
+        <input class="form-control" name="panel_version" value="." />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Genome</label>
+        <select class="form-select" name="genome_version">
+          <option selected>GRCh37/hg19</option>
+          <option>GRCh38/hg38</option>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">External ID 1</label>
+        <input class="form-control" name="panel_ext1_id" value="." />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">External ID 2</label>
+        <input class="form-control" name="panel_ext2_id" value="." />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">ELID</label>
+        <input class="form-control" name="elid" value="." />
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Capture BED</label>
+        <input class="form-control" type="file" name="panel_bed" accept=".bed" required />
+        <div class="form-text">BED is sorted + merged after upload.</div>
+      </div>
+
+      <div class="col-12 d-flex justify-content-end gap-2">
+        <a class="btn btn-light" href="/ui/panels">Cancel</a>
+        <button class="btn btn-primary" type="submit">Register</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="mt-3 text-muted small">
+    After registering, you can fetch the JSON at <code>/api/panels/&lt;panel_id&gt;</code>.
+  </div>
+{% endblock %}

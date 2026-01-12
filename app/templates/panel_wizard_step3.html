@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .wizard-layout {
+    min-height: calc(100vh - 72px);
+  }
+  .wizard-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+  .wizard-card {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 1rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.06);
+    padding: 1.5rem;
+  }
+  .wizard-sidebar .list-group-item {
+    border: none;
+    border-radius: 0.65rem;
+    margin-bottom: 0.35rem;
+    background-color: #f8f9fc;
+  }
+  .wizard-sidebar .list-group-item:last-child {
+    margin-bottom: 0;
+  }
+  .wizard-sidebar .list-group-item.active {
+    box-shadow: 0 0.1rem 0.2rem rgba(0, 0, 0, 0.05);
+  }
+</style>
+
+{% set steps = wizard_steps or [
+  {"label": "Capture annotation", "url": "#", "complete": false},
+  {"label": "Isoform selection", "url": "#", "complete": false},
+  {"label": "Analysis regions", "url": "#", "complete": false},
+  {"label": "Finalize", "url": "#", "complete": false},
+] %}
+{% set active = active_step or 3 %}
+
+<div class="row g-3 wizard-layout">
+  <div class="col-lg-3 col-xl-2">
+    <div class="wizard-sidebar">
+      <div class="card shadow-sm">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <div>
+            <div class="fw-semibold">Gene panels</div>
+            <div class="text-muted small">Open a panel wizard</div>
+          </div>
+          <a class="btn btn-primary btn-sm" href="/ui/panels?new=1">New</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for step in steps %}
+            {% set is_active = loop.index == active %}
+            {% set badge_class = "bg-success" if step.complete else ("bg-primary" if is_active else "bg-secondary") %}
+            {% set is_disabled = not step.url %}
+            {% set number_badge = "text-bg-primary" if is_active else "bg-light text-primary border" %}
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if is_active %}active bg-primary-subtle border-primary fw-semibold text-dark{% endif %} {% if is_disabled and not is_active %}disabled{% endif %}"
+              href="{{ step.url if step.url else '#' }}" {% if is_disabled and not is_active %}tabindex="-1" aria-disabled="true"{% endif %}>
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill {{ number_badge }}">{{ loop.index }}</span>
+                <span>{{ step.label }}</span>
+              </div>
+              <span class="d-flex align-items-center">
+                {% if step.complete %}
+                  <i class="fa-solid fa-check text-success"></i>
+                {% else %}
+                  <span class="badge rounded-pill bg-secondary">Pending</span>
+                {% endif %}
+              </span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-9 col-xl-10">
+    <div class="wizard-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h1 class="h4 mb-1">Panel wizard: step 3</h1>
+          <div class="text-muted small">
+            Analysis regions{% if panel_name %} · Panel {{ panel_name }}{% endif %}
+          </div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/ui/panels?new=1">New</a>
+      </div>
+
+      <div class="container mt-3 px-0">
+        {% with messages = get_flashed_messages(with_categories=true) if false else [] %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+              </button>
+              <br>
+            </div>
+          {% endfor %}
+        {% endif %}
+        {% endwith %}
+      </div>
+
+      <div class="card card-body border-0 mt-3">
+        <div class="col">
+          <h2 class="card-title">{{ panel_name }}</h2>
+        </div>
+
+        <form action="constitute_analysis_content" method="POST" enctype="multipart/form-data" id="constitute_roi">
+          <div class="input-group mb-3 form-inline">
+            <input type="text" name="panel_name" class="form-control-plaintext p-0 d-none" value="{{ panel_name }}" placeholder="{{ panel_name }}" readonly>
+          </div>
+
+          <ul class="nav nav-tabs mb-2" role="tablist">
+            <li class="nav-item">
+              <a class="nav-link active" id="annotated-tab" data-toggle="tab" href="#annotated_rois">
+                Regions anotades <span class="badge badge-primary">{{ summary_annotations['annotated'] }}</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" id="missing-tab" data-toggle="tab" href="#missing_rois">
+                Regions no anotades <span class="badge badge-danger">{{ summary_annotations['non_annotated'] }}</span>
+              </a>
+            </li>
+          </ul>
+
+          <div class="tab-content mt-3">
+            <div class="tab-pane fade show active" role="tabpanel" id="annotated_rois" aria-labelledby="annotated-tab">
+              <div class="table-responsive" style="width:95%;margin:0 auto;">
+                <table id="annotated_rois_table" class="table table-stripped">
+                  <thead>
+                    <tr>
+                      <th>RegiÇü de captura</th>
+                      <th>Gen</th>
+                      <th>Isoforma</th>
+                      <th>Element genÇýmic</th>
+                      <th>#ExÇü</th>
+                      <th>Probegroup</th>
+                      <th>Element d'anÇÿlisi</th>
+                      <th>AcciÇü</th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+
+            <div class="tab-pane fade" role="tabpanel" id="missing_rois" aria-labelledby="missing-tab">
+              <div class="table-responsive" style="width:95%;margin:0 auto;">
+                <table id="unannotated_rois_table" class="table table-stripped" style="width:100%;">
+                  <thead>
+                    <tr>
+                      <th>RegiÇü de captura</th>
+                      <th>Gen</th>
+                      <th>Isoforma</th>
+                      <th>Element genÇýmic</th>
+                      <th>#ExÇü</th>
+                      <th>Probegroup</th>
+                      <th>Element d'anÇÿlisi</th>
+                      <th>AcciÇü</th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="row mt-2 mb-2">
+            <div class="col wizard-footer">
+              <button class="btn btn-primary" type="submit">SegÇ¬ent</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function moveUnannotatedToAnnotated(btn) {
+    const origin_row = btn.parentElement.parentElement;
+    const destination_row = origin_row.cloneNode(true);
+    const table_body = document.getElementById("annotated_rois_table").getElementsByTagName("tbody")[0];
+    table_body.appendChild(destination_row);
+    origin_row.remove();
+  }
+
+  $(document).ready(function() {
+    var table1 = $('#annotated_rois_table').DataTable({
+      "pageLength": 5,
+      "processing": true,
+      "deferRender": true,
+      "language": {
+        "lengthMenu": "Mostra _MENU_ regions per pÇÿgina",
+        "zeroRecords": "No hi ha regions",
+        "info": "PÇÿgina _PAGE_ of _PAGES_",
+        "infoEmpty": "No hi ha regions",
+        "infoFiltered": "(filtrats de _MAX_ total records)",
+        "sSearch": "Cerca:"
+      },
+      "ajax": {
+        "url": "{{ url_for('api_bp.panel_sel', panel_name=panel_name) }}",
+        "dataSrc": "annotated",
+        "type": "GET"
+      },
+      "columns": [
+        { "data": "feature_coordinates",
+          render: function(data) {
+            return '<p style="font-size:14px;margin-left:20px;">' + data + '</p>';
+          }
+        },
+        { "data": "gene_name",
+          render: function(gene_name) {
+            var url = "https://www.genecards.org/cgi-bin/carddisp.pl?gene=" + gene_name;
+            return '<a href="' + url + '"><i>' + gene_name + '</i></a>';
+          }
+        },
+        { "data": "transcript_id",
+          render: function(data) {
+            return '<p>' + data + '</p>';
+          }
+        },
+        { "data": "feature",
+          render: function(data) {
+            if (data == "exon") {
+              return '<span style="border:1px solid brown;color:black;background-color:#dab600;border-radius:7px;padding:1px 4px 1px 4px;">' + data + '</span>';
+            } else if (data == "CDS") {
+              return '<span style="border:1px solid #607c3c;color:black;background-color:#abc32f;border-radius:7px;padding:1px 4px 1px 4px;">' + data + '</span>';
+            } else {
+              return '<span style="border:1px solid grey;color:black;background-color:lightgrey;border-radius:7px;padding:1px 4px 1px 4px;"><small>' + data + '</small></span>';
+            }
+          }
+        },
+        { "data": "exon_number" },
+        { "data": "probegroup" },
+        {
+          render: function(data, type, row) {
+            var id = row && row.region_id ? row.region_id : "region";
+            var output = '<select class="form-select" name="region_identifier" id="' + id + '">' +
+              '<option value="' + id + '_standard" selected>EstÇÿndard</option>' +
+              '<option value="' + id + '_undetermined">Indeterminat</option>' +
+              '<option value="' + id + '_promoter">Promotor</option>' +
+              '<option value="' + id + '_snv">SNV</option>' +
+              '<option value="' + id + '_intergenic">IntergÇùnic</option>' +
+              '<option value="' + id + '_genotyping">Genotipat</option>' +
+              '<option value="' + id + '_cnv_region">RegiÇü de CNV</option>' +
+              '<option value="' + id + '_fusion_region">RegiÇü de FusiÇü</option>' +
+            '</select>';
+            return output;
+          }
+        },
+        {
+          render: function() {
+            return '<a class="btn btn-outline-secondary btn-sm" onclick="moveUnannotatedToAnnotated(this)">Mou a anotades</a>';
+          }
+        }
+      ],
+      "rowGroup": {
+        startRender: function(rows, group) {
+          let text = "";
+          if (group.startsWith("chr")) {
+            text = "";
+          }
+          return '<p style="margin:0px;">' + text + " " + group + '</p>';
+        },
+        "dataSrc": ["region_id", "exon_id"]
+      },
+      "order": [[1, 'asc'], [4, 'asc']]
+    }).columns.adjust().responsive.recalc();
+
+    var table2 = $('#unannotated_rois_table').DataTable({
+      "pageLength": 5,
+      "processing": true,
+      "paging": true,
+      "language": {
+        "lengthMenu": "Mostra _MENU_ regions per pÇÿgina",
+        "zeroRecords": "No hi ha regions",
+        "info": "PÇÿgina _PAGE_ of _PAGES_",
+        "infoEmpty": "No hi ha regions",
+        "infoFiltered": "(filtrats de _MAX_ total records)",
+        "sSearch": "Cerca:"
+      },
+      "ajax": {
+        "url": "{{ url_for('api_bp.panel_sel', panel_name=panel_name) }}",
+        "dataSrc": "non_annotated",
+        "type": "GET"
+      },
+      "columns": [
+        { "data": "region_id" },
+        { "data": "gene_name",
+          render: function(gene_name) {
+            var url = "https://www.genecards.org/cgi-bin/carddisp.pl?gene=" + gene_name;
+            return '<a href="' + url + '"><i>' + gene_name + '</i></a>';
+          }
+        },
+        { "data": "transcript_id" },
+        { "data": "feature",
+          render: function(data) {
+            if (data == "exon") {
+              return '<span style="border:1px solid brown;color:black;background-color:#dab600;border-radius:7px;padding:1px 4px 1px 4px;">' + data + '</span>';
+            } else if (data == "CDS") {
+              return '<span style="border:1px solid #607c3c;color:black;background-color:#abc32f;border-radius:7px;padding:1px 4px 1px 4px;">' + data + '</span>';
+            } else {
+              return '<span style="border:1px solid grey;color:black;background-color:lightgrey;border-radius:7px;padding:1px 4px 1px 4px;"><small>' + data + '</small></span>';
+            }
+          }
+        },
+        { "data": "exon_number" },
+        { "data": "probegroup" },
+        { "data": "region_id",
+          render: function(data) {
+            var output = '<select class="form-select" name="region_identifier" id="' + data + '">' +
+              '<option value="' + data + '_undetermined" selected>Indeterminat</option>' +
+              '<option value="' + data + '_promoter">Promotor</option>' +
+              '<option value="' + data + '_snv">SNV</option>' +
+              '<option value="' + data + '_intergenic">IntergÇùnic</option>' +
+              '<option value="' + data + '_genotyping">Genotipat</option>' +
+              '<option value="' + data + '_cnv_region">RegiÇü de CNV</option>' +
+              '<option value="' + data + '_fusion_region">RegiÇü de fusiÇü</option>' +
+            '</select>';
+            return output;
+          }
+        },
+        {
+          render: function() {
+            return '<a class="btn btn-outline-secondary btn-sm" onclick="moveUnannotatedToAnnotated(this)">Mou a anotades</a>';
+          }
+        }
+      ],
+      "rowGroup": {
+        "dataSrc": "region_id"
+      }
+    }).columns.adjust().responsive.recalc();
+
+    $('#constitute_roi').on('submit', function(e) {
+      var form = this;
+      var form_data = table2.$('input, select').serializeArray();
+      $.each(form_data, function() {
+        if (!$.contains(document, form[this.name])) {
+          $(form).append(
+            $('<input>')
+              .attr('type', 'hidden')
+              .attr('name', this.name)
+              .val(this.value)
+          );
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

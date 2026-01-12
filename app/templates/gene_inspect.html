@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h4 m-0">Gene Inspect</h1>
+  </div>
+
+  <form class="row gy-2 gx-3 align-items-end mb-4" method="get" action="/ui/genes/inspect">
+    <div class="col-sm-6 col-md-4">
+      <label class="form-label" for="symbol">Gene symbol</label>
+      <input class="form-control" id="symbol" name="symbol" value="{{ symbol }}" placeholder="BRCA1" />
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <label class="form-label" for="genome_build">Genome build</label>
+      <select class="form-select" id="genome_build" name="genome_build">
+        <option value="GRCh37" {% if genome_build == "GRCh37" %}selected{% endif %}>GRCh37</option>
+        <option value="GRCh38" {% if genome_build == "GRCh38" %}selected{% endif %}>GRCh38</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <button class="btn btn-primary" type="submit">Inspect</button>
+    </div>
+  </form>
+
+  {% if symbol %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Identity</h2>
+        {% if identity %}
+          <div class="row g-3">
+            <div class="col-md-4">
+              <div class="text-muted small">HGNC ID</div>
+              <div>{{ identity.hgnc_id or "-" }}</div>
+            </div>
+            <div class="col-md-4">
+              <div class="text-muted small">Ensembl gene ID</div>
+              <div>{{ identity.ensembl_gene_id or "-" }}</div>
+            </div>
+            <div class="col-md-4">
+              <div class="text-muted small">Source</div>
+              <div>{{ identity.source }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="text-muted">No identity entry found for {{ symbol }}.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Synonyms ({{ synonyms|length }})</h2>
+        {% if synonyms %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for syn in synonyms %}
+              <span class="badge bg-secondary">{{ syn }}</span>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-muted">No synonyms found for {{ symbol }}.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Transcripts ({{ transcripts|length }})</h2>
+        {% if transcripts %}
+          <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+              <thead>
+                <tr>
+                  <th>ENST</th>
+                  <th>ENSP</th>
+                  <th>RefSeq CDS</th>
+                  <th>RefSeq Protein</th>
+                  <th>MANE</th>
+                  <th>LRG</th>
+                  <th>Sources</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for t in transcripts %}
+                  <tr>
+                    <td>{{ t.enst_id or "-" }}</td>
+                    <td>{{ t.ensp_id or "-" }}</td>
+                    <td>{{ t.refseq_cds_complete or "-" }}</td>
+                    <td>{{ t.refseq_protein_id or "-" }}</td>
+                    <td>
+                      {% if t.mane_select %}Select{% elif t.mane_plus_clinical %}Plus{% else %}-{% endif %}
+                    </td>
+                    <td>{{ t.lrg_transcript or "-" }}</td>
+                    <td>{{ (t.sources or [])|join(", ") }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-muted">No transcripts found for {{ symbol }}.</div>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div class="alert alert-secondary">Enter a gene symbol to inspect transcripts and synonyms.</div>
+  {% endif %}
+{% endblock %}

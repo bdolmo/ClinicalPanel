@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block body %}
+
+<div class="d-flex justify-content-center">
+
+  <div class="container-fluid rounded" style="margin-top:40px;margin-bottom:25px;background-color:white; width:70%">
+    <div class="stepper-wrapper">
+      <div class="stepper-item completed">
+        <div class="step-counter">1</div>
+        <div class="step-name">Nou panell</div>
+      </div>
+      <div class="stepper-item completed">
+        <div class="step-counter">2</div>
+        <div class="step-name">Anotació genòmica</div>
+      </div>
+      <div class="stepper-item completed">
+        <div class="step-counter">3</div>
+        <div class="step-name">Regions de captura</div>
+      </div>
+      <div class="stepper-item">
+        <div class="step-counter">4</div>
+        <div class="step-name">Subpanells</div>
+      </div>
+      <div class="stepper-item">
+        <div class="step-counter">5</div>
+        <div class="step-name">Finalitza</div>
+      </div>
+    </div>
+    <div class="container mt-3" style="width:100%; float:right;">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+          {% for category,message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                  <span aria-hidden="true">&times;</span>
+              </button>
+              <br>
+          </div>
+          {% endfor %}
+      {% endif %}
+      {% endwith %}
+    </div>
+    <div class="card card-body border-0 mt-3" style="width:100%;background-color:rgb(248, 248, 248);">
+      <h2 class="card-title">GENE:{{ . }} > ISOFORMA: {{ . }}</h2>
+      <hr>
+      <div class="row">
+      </div>
+      <div class="row">
+      </div>
+      <div class ="row mt-2">
+      </div>
+    </div>
+
+</div>
+
+{% endblock body %}
